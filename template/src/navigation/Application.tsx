@@ -12,9 +12,11 @@ import {
   Chat,
   Example,
   Home,
+  LocationPermission,
   Login,
   Register,
   Startup,
+  Welcome,
   TestDetectionScreen,
 } from '@/screens';
 
@@ -34,6 +36,11 @@ function ApplicationNavigator() {
           ) : isAuthenticated ? (
             // Authenticated screens
             <>
+              <Stack.Screen component={Welcome} name={Paths.Welcome} />
+              <Stack.Screen
+                component={LocationPermission}
+                name={Paths.LocationPermission}
+              />
               <Stack.Screen component={Home} name={Paths.Home} />
               <Stack.Screen
                 component={Chat}

@@ -14,11 +14,13 @@ export type RootScreenProps<
 
 export type RootStackParamList = {
   [Paths.Auxi]: undefined;
+  [Paths.Chat]: undefined;
   [Paths.Example]: undefined;
   [Paths.Home]: undefined;
-  [Paths.Chat]: undefined;
+  [Paths.LocationPermission]: undefined;
   [Paths.Login]: undefined;
   [Paths.Register]: undefined;
   [Paths.Startup]: undefined;
   [Paths.TestDetection]: undefined;
+  [Paths.Welcome]: undefined;
 };

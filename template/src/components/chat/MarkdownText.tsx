@@ -22,9 +22,9 @@ export function MarkdownText({ children, style, isUser = false }: MarkdownTextPr
     () =>
       StyleSheet.create({
         body: {
-          color: isUser ? '#FFFFFF' : colors.label,
+          color: isUser ? '#FFFFFF' : '#1d1b20',
           fontSize: 16,
-          lineHeight: 22,
+          lineHeight: 24,
           ...(style as object),
         },
         strong: {
@@ -48,7 +48,7 @@ export function MarkdownText({ children, style, isUser = false }: MarkdownTextPr
         code_inline: {
           backgroundColor: isUser ? 'rgba(255,255,255,0.2)' : colors.systemGray5,
           borderRadius: 4,
-          color: isUser ? '#FFFFFF' : colors.label,
+          color: isUser ? '#FFFFFF' : '#1d1b20',
           fontFamily: 'Menlo',
           fontSize: 14,
           paddingHorizontal: 6,
@@ -84,21 +84,21 @@ export function MarkdownText({ children, style, isUser = false }: MarkdownTextPr
           fontWeight: '700' as const,
           marginTop: 12,
           marginBottom: 8,
-          color: isUser ? '#FFFFFF' : colors.label,
+          color: isUser ? '#FFFFFF' : '#1d1b20',
         },
         heading2: {
           fontSize: 20,
           fontWeight: '600' as const,
           marginTop: 10,
           marginBottom: 6,
-          color: isUser ? '#FFFFFF' : colors.label,
+          color: isUser ? '#FFFFFF' : '#1d1b20',
         },
         heading3: {
           fontSize: 18,
           fontWeight: '600' as const,
           marginTop: 8,
           marginBottom: 4,
-          color: isUser ? '#FFFFFF' : colors.label,
+          color: isUser ? '#FFFFFF' : '#1d1b20',
         },
         paragraph: {
           marginVertical: 4,

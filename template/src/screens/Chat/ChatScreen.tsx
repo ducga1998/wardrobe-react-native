@@ -1,7 +1,8 @@
 import { useNavigation } from '@react-navigation/native';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Image,
   KeyboardAvoidingView,
@@ -13,15 +14,20 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {
+  type ImagePickerResponse,
+  launchCamera,
+  launchImageLibrary,
+} from 'react-native-image-picker';
 
 import { type ChatMessage, useChat } from '@/hooks/useChat';
 import { useTheme } from '@/theme';
 
+import { IconByVariant } from '@/components/atoms';
 import {
   AttachmentList,
-  AttachmentPicker,
   MarkdownText,
-  type SelectedAttachment,
+  SuggestionButtons,
   ToolCallList,
 } from '@/components/chat';
 import { SafeScreen } from '@/components/templates';
@@ -46,11 +52,10 @@ const SCROLL_DELAY = 100;
 const KEYBOARD_OFFSET = 90;
 
 function ChatScreen() {
-  const { backgrounds, colors, fonts, gutters, layout } = useTheme();
+  const { backgrounds, fonts, gutters, layout } = useTheme();
   const navigation = useNavigation();
   const {
     addAttachment,
-    clearSession,
     currentTool,
     error,
     isLoading,
@@ -81,41 +86,108 @@ function ChatScreen() {
     await sendMessage(message, true);
   };
 
-  const handleAttachmentSelect = (attachment: SelectedAttachment) => {
-    addAttachment({
-      name: attachment.name,
-      size: attachment.size,
-      type: attachment.type,
-      uri: attachment.uri,
-    });
+  const handleSuggestionPress = async (suggestion: string) => {
+    if (isLoading) {
+      return;
+    }
+    await sendMessage(suggestion, true);
   };
 
+  const handleImagePickerResponse = useCallback(
+    (response: ImagePickerResponse) => {
+      if (response.didCancel) {
+        return;
+      }
+
+      if (response.errorCode) {
+        Alert.alert('Error', response.errorMessage ?? 'Failed to pick image');
+        return;
+      }
+
+      const asset = response.assets?.[0];
+      if (asset?.uri) {
+        addAttachment({
+          name: asset.fileName ?? `image-${Date.now()}.jpg`,
+          size: asset.fileSize,
+          type: asset.type ?? 'image/jpeg',
+          uri: asset.uri,
+        });
+      }
+    },
+    [addAttachment],
+  );
+
+  const handleImagePickerPress = useCallback(() => {
+    const handleCamera = () => {
+      void (async () => {
+        const result = await launchCamera({
+          includeBase64: false,
+          mediaType: 'photo',
+          quality: 0.8,
+        });
+        handleImagePickerResponse(result);
+      })();
+    };
+
+    const handleLibrary = () => {
+      void (async () => {
+        const result = await launchImageLibrary({
+          includeBase64: false,
+          mediaType: 'photo',
+          quality: 0.8,
+          selectionLimit: 1,
+        });
+        handleImagePickerResponse(result);
+      })();
+    };
+
+    Alert.alert(
+      'Add Image',
+      'Choose how to add an image',
+      [
+        {
+          onPress: handleCamera,
+          text: 'Camera',
+        },
+        {
+          onPress: handleLibrary,
+          text: 'Photo Library',
+        },
+        {
+          style: 'cancel',
+          text: 'Cancel',
+        },
+      ],
+      { cancelable: true },
+    );
+  }, [handleImagePickerResponse]);
+
   const renderEmptyState = () => (
-    <View style={[layout.flex_1, layout.justifyCenter, layout.itemsCenter, gutters.padding_32]}>
-      <View style={[styles.emptyIconContainer, { backgroundColor: colors.systemGray6 }]}>
+    <View style={[layout.flex_1, layout.justifyCenter, layout.itemsCenter, gutters.paddingHorizontal_24, gutters.paddingVertical_32]}>
+      <View style={[styles.emptyIconContainer, { backgroundColor: '#F7F7F8' }]}>
         <Text style={styles.emptyIcon}>W</Text>
       </View>
       <Text
         style={[
-          fonts.size_20,
+          fonts.size_22,
           fonts.bold,
-          gutters.marginTop_16,
-          { color: colors.label, textAlign: 'center' },
+          gutters.marginTop_20,
+          { color: '#141416', textAlign: 'center' },
         ]}
       >
         Wardrobe Assistant
       </Text>
-      <Text
-        style={[
-          fonts.size_16,
-          gutters.marginTop_8,
-          { color: colors.secondaryLabel, textAlign: 'center' },
-        ]}
-      >
-        How can I help you with your style today?
-      </Text>
+        <Text
+          style={[
+            fonts.size_16,
+            gutters.marginTop_12,
+            { color: '#23262F', lineHeight: 24, textAlign: 'center' },
+          ]}
+        >
+          How can I help you with your style today?
+        </Text>
       <View style={[gutters.marginTop_24, { maxWidth: 280 }]}>
-        <Text style={[fonts.size_13, { color: colors.tertiaryLabel, textAlign: 'center' }]}>
+        <Text style={[fonts.size_13, { color: '#9E9E9E', lineHeight: 20, textAlign: 'center' }]}>
           Try asking me to search your wardrobe, add new items, or create virtual try-ons.
         </Text>
       </View>
@@ -128,14 +200,14 @@ function ChatScreen() {
         layout.row,
         layout.itemsCenter,
         gutters.padding_12,
-        gutters.marginHorizontal_16,
+        gutters.marginHorizontal_20,
         gutters.marginBottom_8,
         styles.errorContainer,
-        { backgroundColor: `${colors.systemRed}15` },
+        { backgroundColor: '#FFF5F5', borderColor: '#FFE5E5' },
       ]}
     >
       <View style={layout.flex_1}>
-        <Text style={[fonts.size_13, { color: colors.systemRed }]}>{errorMessage}</Text>
+        <Text style={[fonts.size_13, { color: '#FF3B30' }]}>{errorMessage}</Text>
       </View>
       <TouchableOpacity
         activeOpacity={0.7}
@@ -143,7 +215,7 @@ function ChatScreen() {
         style={[
           styles.retryButton,
           gutters.marginLeft_12,
-          { backgroundColor: colors.systemRed },
+          { backgroundColor: '#FF3B30' },
         ]}
       >
         <Text style={[fonts.size_13, fonts.bold, { color: '#FFFFFF' }]}>Retry</Text>
@@ -163,7 +235,7 @@ function ChatScreen() {
         style={[
           styles.messageRow,
           isUser ? layout.itemsEnd : layout.itemsStart,
-          gutters.marginBottom_12,
+          gutters.marginBottom_16,
         ]}
       >
         {/* Attachment thumbnails for user messages */}
@@ -185,8 +257,8 @@ function ChatScreen() {
             styles.messageBubble,
             isUser ? styles.userBubble : styles.assistantBubble,
             isUser
-              ? { backgroundColor: colors.systemBlue }
-              : { backgroundColor: colors.systemGray5 },
+              ? { backgroundColor: '#141416' }
+              : { backgroundColor: 'transparent' },
           ]}
         >
           {hasContent ? (
@@ -195,7 +267,7 @@ function ChatScreen() {
             </MarkdownText>
           ) : isStreaming ? (
             <ActivityIndicator
-              color={isUser ? '#FFFFFF' : colors.systemGray}
+              color={isUser ? '#FFFFFF' : '#1d1b20'}
               size="small"
             />
           ) : undefined}
@@ -229,28 +301,42 @@ function ChatScreen() {
             layout.row,
             layout.justifyBetween,
             layout.itemsCenter,
-            gutters.paddingHorizontal_16,
-            gutters.paddingVertical_12,
+            gutters.paddingHorizontal_20,
+            gutters.paddingVertical_16,
             styles.header,
-            { borderBottomColor: colors.separator },
+            { borderBottomColor: '#E5E5E5' },
           ]}
         >
           <TouchableOpacity
+            activeOpacity={0.7}
             onPress={() => {
               navigation.goBack();
             }}
+            style={styles.headerIconButton}
           >
-            <Text style={[fonts.size_17, { color: colors.systemBlue }]}>Back</Text>
+            <IconByVariant
+              height={24}
+              path="menu"
+              stroke="#1d1b20"
+              width={24}
+            />
           </TouchableOpacity>
-          <Text style={[fonts.size_17, fonts.bold, { color: colors.label }]}>
-            Wardrobe Assistant
+          <Text style={[styles.headerTitle, { color: '#1d1b20' }]}>
+            Auxi
           </Text>
           <TouchableOpacity
+            activeOpacity={0.7}
             onPress={() => {
-              void clearSession();
+              // Profile navigation - can be implemented later
             }}
+            style={styles.headerIconButton}
           >
-            <Text style={[fonts.size_17, { color: colors.systemBlue }]}>New Chat</Text>
+            <IconByVariant
+              height={24}
+              path="user"
+              stroke="#1d1b20"
+              width={24}
+            />
           </TouchableOpacity>
         </View>
 
@@ -258,36 +344,47 @@ function ChatScreen() {
         {messages.length === 0 ? (
           renderEmptyState()
         ) : (
-          <FlatList
-            contentContainerStyle={[gutters.padding_16, { paddingBottom: 20 }]}
-            data={messages}
-            keyExtractor={(item) => item.id}
-            onContentSizeChange={() => {
-              flatListReference.current?.scrollToEnd({ animated: true });
-            }}
-            ref={flatListReference}
-            renderItem={renderMessage}
-            style={layout.flex_1}
-          />
+          <>
+            <FlatList
+              contentContainerStyle={[gutters.paddingVertical_16, { paddingBottom: 24 }]}
+              data={messages}
+              keyExtractor={(item) => item.id}
+              onContentSizeChange={() => {
+                flatListReference.current?.scrollToEnd({ animated: true });
+              }}
+              ref={flatListReference}
+              renderItem={renderMessage}
+              style={layout.flex_1}
+            />
+            {/* Suggestion Buttons */}
+            {messages.length > 0 && !isLoading && (
+              <SuggestionButtons
+                onSuggestionPress={(suggestion) => {
+                  void handleSuggestionPress(suggestion);
+                }}
+              />
+            )}
+          </>
         )}
 
         {/* Current Tool Indicator */}
-        {currentTool !== null && currentTool !== undefined ? (
+        {currentTool ? (
           <View
             style={[
               layout.row,
               layout.itemsCenter,
               layout.justifyCenter,
-              gutters.padding_8,
+              gutters.paddingHorizontal_20,
+              gutters.paddingVertical_12,
               gutters.marginBottom_8,
             ]}
           >
-            <ActivityIndicator color={colors.systemGray} size="small" />
+            <ActivityIndicator color="#616161" size="small" />
             <Text
               style={[
                 gutters.marginLeft_8,
                 fonts.size_13,
-                { color: colors.secondaryLabel },
+                { color: '#616161' },
               ]}
             >
               {TOOL_LABELS[currentTool] ?? 'Processing...'}
@@ -296,18 +393,20 @@ function ChatScreen() {
         ) : undefined}
 
         {/* Error Display with Retry */}
-        {error !== null && error !== undefined
-          ? renderErrorDisplay({
+        {error ? (
+          <View>
+            {renderErrorDisplay({
               error,
               onRetry: () => {
                 void retryLastMessage();
               },
-            })
-          : undefined}
+            })}
+          </View>
+        ) : undefined}
 
         {/* Pending Attachments Preview */}
         {pendingAttachments.length > 0 ? (
-          <View style={[gutters.paddingHorizontal_16, gutters.paddingTop_8]}>
+          <View style={[gutters.paddingHorizontal_20, gutters.paddingTop_12]}>
             <AttachmentList
               attachments={pendingAttachments}
               onRemove={removeAttachment}
@@ -318,62 +417,86 @@ function ChatScreen() {
         {/* Input Area */}
         <View
           style={[
-            layout.row,
-            layout.itemsEnd,
-            gutters.padding_8,
+            gutters.paddingHorizontal_20,
+            gutters.paddingVertical_16,
             styles.inputContainer,
             {
-              backgroundColor: colors.systemBackground,
-              borderTopColor: colors.separator,
+              backgroundColor: '#FFFFFF',
+              borderTopColor: '#E5E5E5',
             },
           ]}
         >
-          <AttachmentPicker
-            disabled={isLoading}
-            onSelect={handleAttachmentSelect}
-          />
-          <TextInput
-            editable={!isLoading}
-            maxLength={1000}
-            multiline
-            onChangeText={setInput}
-            onSubmitEditing={() => {
-              void handleSend();
-            }}
-            placeholder="Ask about your wardrobe..."
-            placeholderTextColor={colors.systemGray}
-            style={[
-              styles.input,
-              fonts.size_16,
-              {
-                backgroundColor: colors.systemGray6,
-                borderColor: colors.systemGray5,
-                color: colors.label,
-              },
-            ]}
-            value={input}
-          />
-          <TouchableOpacity
-            activeOpacity={0.7}
-            disabled={!canSend}
-            onPress={() => {
-              void handleSend();
-            }}
-            style={[
-              styles.sendButton,
-              {
-                backgroundColor: canSend ? colors.systemBlue : colors.systemGray3,
-              },
-            ]}
-          >
-            {isLoading ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
-            ) : (
-              <Text style={[fonts.size_16, fonts.bold, { color: '#FFFFFF' }]}>
-                Send
-              </Text>
-            )}
-          </TouchableOpacity>
+          <View style={[styles.inputWrapper, { backgroundColor: '#F7F7F8', borderColor: '#E5E5E5' }]}>
+            {/* Microphone Icon */}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={styles.inputIcon}
+            >
+              <IconByVariant
+                height={20}
+                path="microphone"
+                stroke="#1d1b20"
+                width={20}
+              />
+            </TouchableOpacity>
+
+            {/* Text Input */}
+            <TextInput
+              editable={!isLoading}
+              maxLength={1000}
+              multiline
+              onChangeText={setInput}
+              onSubmitEditing={() => {
+                void handleSend();
+              }}
+              placeholder="Type message"
+              placeholderTextColor="#9E9E9E"
+              style={[
+                styles.input,
+                fonts.size_16,
+                {
+                  color: '#1d1b20',
+                },
+              ]}
+              value={input}
+            />
+
+            {/* Image/Gallery Icon */}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              disabled={isLoading}
+              onPress={handleImagePickerPress}
+              style={styles.inputIcon}
+            >
+              <IconByVariant
+                height={20}
+                path="image"
+                stroke={isLoading ? '#9E9E9E' : '#1d1b20'}
+                width={20}
+              />
+            </TouchableOpacity>
+
+            {/* Send Icon */}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              disabled={!canSend}
+              onPress={() => {
+                void handleSend();
+              }}
+              style={styles.sendIconButton}
+            >
+              {isLoading ? (
+                <ActivityIndicator color={canSend ? '#1d1b20' : '#9E9E9E'} size="small" />
+              ) : (
+                <IconByVariant
+                  height={20}
+                  path="send"
+                  stroke={canSend ? '#1d1b20' : '#9E9E9E'}
+                  width={20}
+                />
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeScreen>
@@ -382,10 +505,10 @@ function ChatScreen() {
 
 const styles = StyleSheet.create({
   assistantBubble: {
-    borderBottomLeftRadius: 4,
+    borderBottomLeftRadius: 0,
   },
   emptyIcon: {
-    color: '#007AFF',
+    color: '#141416',
     fontSize: 32,
     fontWeight: '700',
   },
@@ -398,34 +521,56 @@ const styles = StyleSheet.create({
   },
   errorContainer: {
     borderRadius: 12,
+    borderWidth: 1,
   },
   header: {
-    borderBottomWidth: 0.5,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+  },
+  headerIconButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 8,
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: '500',
   },
   input: {
-    borderRadius: 20,
-    borderWidth: 1,
     flex: 1,
     maxHeight: 100,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 12,
   },
   inputContainer: {
-    borderTopWidth: 0.5,
+    borderTopWidth: 1,
+  },
+  inputIcon: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  inputWrapper: {
+    alignItems: 'center',
+    borderRadius: 24,
+    borderWidth: 1,
+    flexDirection: 'row',
+    paddingHorizontal: 4,
   },
   messageBubble: {
-    borderRadius: 18,
-    maxWidth: '80%',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    borderRadius: 0,
+    maxWidth: '100%',
+    paddingHorizontal: 0,
+    paddingVertical: 8,
   },
   messageRow: {
+    paddingHorizontal: 20,
     width: '100%',
   },
   messageThumbnail: {
-    borderRadius: 8,
-    height: 60,
-    width: 60,
+    borderRadius: 12,
+    height: 64,
+    width: 64,
   },
   retryButton: {
     borderRadius: 8,
@@ -434,16 +579,22 @@ const styles = StyleSheet.create({
   },
   sendButton: {
     alignItems: 'center',
-    borderRadius: 20,
+    borderRadius: 24,
     justifyContent: 'center',
     marginLeft: 8,
-    minHeight: 40,
-    minWidth: 40,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  sendIconButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
   },
   userBubble: {
-    borderBottomRightRadius: 4,
+    borderBottomRightRadius: 16,
+    borderRadius: 16,
   },
 });
 

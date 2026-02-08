@@ -55,6 +55,11 @@
         "confirm_password_required": "Please confirm your password",
         "passwords_mismatch": "Passwords do not match"
       }
+    },
+    "screen_welcome": {
+      "title": "Welcome to Auxi",
+      "subtitle": "Get simple outfit suggestions that work for your day",
+      "get_started": "Get started"
     }
   }
 }
